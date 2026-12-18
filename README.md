@@ -8,6 +8,10 @@ Write [Rattle](https://github.com/anthropics/rattle) code, specify its behavior 
 | Claude Code | `/rattle` |
 | Claude.ai | [Download rattle.zip](https://github.com/gizmax/rattle-skill/releases/latest/download/rattle.zip), upload it as a custom skill and enable it. Ask Claude to use Rattle. |
 
+## Apple Silicon
+
+Use the optional [rattle-macos launcher](MACOS.md) to work with the upstream Linux compiler through Apple container and Rosetta. The launcher lives outside the skill ZIP.
+
 ## Install locally
 
 Clone once and run the lines for your assistant. Each copy skips an existing installation.

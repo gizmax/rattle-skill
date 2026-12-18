@@ -1,0 +1,159 @@
+#!/bin/bash
+# Apple Silicon launcher for the original Linux toolchain.
+set -euo pipefail
+name=rattle-macos
+rev=3237c1496bb7566637d2bacf51c67d8c984d4e56
+src=/opt/rattle-src/rattle
+usage() {
+  cat <<'HELP'
+rattle-macos install       Create a Linux environment and install dependencies
+rattle-macos doctor        Execute an x86-64 AVX2 probe inside Linux
+rattle-macos build [--detach]  Bootstrap the compiler (hours on first run)
+rattle-macos status        Show build progress and the last log lines
+rattle-macos smoke [--detach]  Wait for bootstrap, prove cat and check its output
+rattle-macos prove [LABEL] Check a Bazel target (default //tests/programs/cat)
+rattle-macos run [LABEL] [ARGS...]  Run a target with stdin
+rattle-macos test [LABEL]  Run tests (default //tests/runner/stack:stack_test)
+rattle-macos shell         Open a shell in the persistent Linux checkout
+rattle-macos stop          Stop the VM without deleting the checkout
+HELP
+}
+fail() { echo "$*" >&2; exit 1; }
+cmd=${1:-help}
+if [ "$#" -gt 0 ]; then shift; fi
+case "$cmd" in
+  help|-h|--help) usage; exit 0 ;;
+  build|smoke) [[ $# == 0 || ( $# == 1 && "$1" == --detach ) ]] || fail "Expected $cmd [--detach]" ;;
+  install|doctor|status|shell|stop) [ "$#" -eq 0 ] || fail "Unexpected arguments for $cmd" ;;
+  prove|test|run)
+    target=${1:-//tests/programs/cat}
+    if [ "$#" -gt 0 ]; then shift; elif [ "$cmd" = test ]; then target=//tests/runner/stack:stack_test; fi
+    [[ "$target" == //* ]] || fail "Use a Bazel label starting with //"
+    [[ "$cmd" == run || $# == 0 ]] || fail "Only run accepts program arguments" ;;
+  *) usage >&2; exit 2 ;;
+esac
+command -v container >/dev/null || fail "Install Apple container with brew install --formula container"
+container system status >/dev/null 2>&1 || container system start --enable-kernel-install
+if ! info=$(container inspect "$name" 2>/dev/null); then
+  [ "$cmd" = install ] || fail "Run rattle-macos install first"
+  container run -d --name "$name" --platform linux/amd64 --rosetta \
+    --cpus "${RATTLE_CPUS:-12}" --memory "${RATTLE_MEMORY:-48G}" \
+    --label dev.rattle.macos=1 ubuntu:24.04 sleep infinity
+  info=$(container inspect "$name")
+fi
+grep -Eq '"dev\.rattle\.macos"[[:space:]]*:[[:space:]]*"1"' <<< "$info" || fail "Unmanaged container named $name"
+if [ "$cmd" = stop ]; then
+  if container exec "$name" true >/dev/null 2>&1; then
+    container exec "$name" flock -n /tmp/rattle-build.lock true || fail "Build or smoke test active"
+    exec container stop "$name"
+  fi
+  exit 0
+fi
+container exec "$name" true >/dev/null 2>&1 || container start "$name"
+if [ "$cmd" = install ]; then
+  container exec "$name" bash -ec '
+    if ! dpkg-query -W -f="\${Status}\n" g++ git curl unzip zip python3 file ca-certificates make pkg-config libc6-dev | grep -cx "install ok installed" | grep -qx 11; then
+      apt-get update -qq
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc libc6-dev ca-certificates curl git make g++ pkg-config unzip zip python3 file
+    fi'
+fi
+if [[ "$cmd" = install || "$cmd" = doctor ]]; then
+  container exec -i "$name" bash -eu <<'LINUX'
+test "$(dpkg --print-architecture)" = amd64
+gcc -mavx2 -x c -o /tmp/rattle-probe - <<'C'
+#include <stdio.h>
+int main(void) {
+  int n;
+  __asm__ volatile ("vpcmpeqd %%ymm0, %%ymm0, %%ymm0\n\t"
+                    "vpaddd %%ymm0, %%ymm0, %%ymm1\n\t"
+                    "vextracti128 $1, %%ymm1, %%xmm2\n\t"
+                    "vmovd %%xmm2, %0\n\tvzeroupper"
+                    :"=r"(n)::"ymm0","ymm1","ymm2");
+  return n == -2 ? puts("Linux amd64 AVX2 passed") < 0 : 1;
+}
+C
+/tmp/rattle-probe
+df -h /
+grep MemTotal /proc/meminfo
+if test -x /opt/rattle-src/rattle/build/rattle; then echo "Compiler present"; else echo "Compiler pending"; fi
+LINUX
+  if [ "$cmd" = doctor ]; then exit 0; fi
+  container exec -i "$name" bash -s -- "$rev" <<'LINUX'
+set -euo pipefail
+if ! test -d /opt/rattle-src/.git; then git init /opt/rattle-src; fi
+cd /opt/rattle-src
+if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+  git fetch --depth 1 https://github.com/anthropics/rattle.git "$1"
+  git checkout --detach "$1"
+fi
+test "$(git rev-parse HEAD)" = "$1" || { echo "Unexpected source revision" >&2; exit 1; }
+curl -fLsS --retry 3 https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-linux-amd64 -o /tmp/bazel
+echo '37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1  /tmp/bazel' | sha256sum -c -
+install /tmp/bazel /usr/local/bin/bazel
+export PATH=/root/.cargo/bin:$PATH
+if ! command -v rustup >/dev/null; then
+  curl -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup.sh
+  sh /tmp/rustup.sh -y --default-host x86_64-unknown-linux-gnu --default-toolchain none
+fi
+cd antt
+rustup install --no-self-update --no-update
+rustup target add x86_64-unknown-linux-musl
+cargo --version
+cd ../rattle
+bazel --version
+LINUX
+  exit 0
+fi
+if [ "$cmd" = status ]; then
+  exec container exec "$name" bash -ec '
+    if test -x /opt/rattle-src/rattle/build/rattle; then echo "Compiler present"
+    elif flock -n /tmp/rattle-build.lock true; then echo "No build running"
+    else echo "Bootstrap running"; fi
+    if test -f /var/log/rattle-build.log; then tail -n 12 /var/log/rattle-build.log; fi
+    if test -f /var/log/rattle-smoke.log; then tail -n 6 /var/log/rattle-smoke.log; fi'
+fi
+if [ "$cmd" = smoke ]; then
+  if [ "${1:-}" = --detach ]; then set -- -d; fi
+  exec container exec "$@" -w "$src" "$name" bash -ec '
+    set -o pipefail
+    exec 9>/tmp/rattle-build.lock
+    echo "Waiting for compiler" > /var/log/rattle-smoke.log
+    flock 9
+    test -x build/rattle || { echo "Compiler unavailable" | tee /var/log/rattle-smoke.log; exit 1; }
+    {
+      bazel build //tests/programs/cat || exit 1
+      input=$(mktemp)
+      output=$(mktemp)
+      echo hello > "$input"
+      bazel run //tests/programs/cat < "$input" > "$output" || exit 1
+      cmp "$input" "$output" || exit 1
+      rm "$input" "$output"
+      echo "cat build and round trip passed"
+    } 2>&1 | tee /var/log/rattle-smoke.log'
+fi
+if [ "$cmd" = shell ]; then exec container exec -it -w "$src" "$name" bash; fi
+if [ "$cmd" = build ]; then
+  if [ "${1:-}" = --detach ]; then
+    set -- -d
+    echo "Check progress with rattle-macos status"
+  fi
+  exec container exec "$@" -w "$src" "$name" bash -ec '
+    export PATH=/root/.cargo/bin:$PATH
+    if test -x build/rattle; then sha256sum build/rattle; exit; fi
+    exec 9>/tmp/rattle-build.lock
+    flock -n 9 || { echo "Build already running" >&2; exit 75; }
+    set -o pipefail
+    if ./bootstrap.sh 2>&1 | tee /var/log/rattle-build.log; then
+      echo "Bootstrap complete" | tee -a /var/log/rattle-build.log
+    else
+      result=$?
+      echo "Bootstrap failed ($result)" | tee -a /var/log/rattle-build.log
+      exit "$result"
+    fi'
+fi
+container exec "$name" test -x "$src/build/rattle" || fail "Run rattle-macos build first"
+case "$cmd" in
+  prove) exec container exec -w "$src" "$name" bazel build "$target" ;;
+  test) exec container exec -w "$src" "$name" bazel test "$target" ;;
+  run) exec container exec -i -w "$src" "$name" bazel run "$target" -- "$@" ;;
+esac
