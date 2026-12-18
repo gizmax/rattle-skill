@@ -1,4 +1,4 @@
-<!-- Adapted from Anthropic PBC, Apache-2.0. Removed skill metadata and updated navigation for Codex. -->
+<!-- Adapted from Anthropic PBC, Apache-2.0. Removed skill metadata and updated navigation for Codex and Claude. -->
 # Writing and proving Rattle
 
 Rattle looks like Rust, but contracts and proofs are written in AnTT, a proof assistant like Agda. Paths here start at the root of Rattle's repository, which holds `rattle/` and `antt/`. From another Bazel module, the `local_path_override` in `MODULE.bazel` names the `rattle/` folder.

@@ -1,24 +1,40 @@
-# Rattle for Codex
+# Rattle for Codex and Claude
 
-Use `$rattle` to write [Rattle](https://github.com/anthropics/rattle) code, state what it should do and work through the proof obligations in AnTT. One Codex skill brings both languages together with a runnable project generator.
+Write [Rattle](https://github.com/anthropics/rattle) code, specify its behavior and work through AnTT proof obligations. Both assistants use the same [skill](rattle/SKILL.md), reference guides and project generator.
 
-## Install
+| Assistant | How to start |
+| --- | --- |
+| Codex | `$rattle` |
+| Claude Code | `/rattle` |
+| Claude.ai | [Download rattle.zip](https://github.com/gizmax/rattle-skill/releases/latest/download/rattle.zip), upload it as a custom skill and enable it. Ask Claude to use Rattle. |
 
-Clone this repository and install the skill for your user account. The last command requires a free destination.
+## Install locally
+
+Clone once and run the lines for your assistant. Each copy skips an existing installation.
 
 ```sh
 git clone https://github.com/gizmax/rattle-skill.git
+
+# Claude Code
+mkdir -p ~/.claude/skills
+test ! -e ~/.claude/skills/rattle && cp -R rattle-skill/rattle ~/.claude/skills/rattle
+
+# Codex
 mkdir -p ~/.codex/skills
 test ! -e ~/.codex/skills/rattle && cp -R rattle-skill/rattle ~/.codex/skills/rattle
 ```
 
-Open a new Codex session and try one of these prompts.
+For Claude.ai, use the release asset linked above. GitHub's automatic source archive contains the entire repository. See the [custom skills guide](https://support.claude.com/en/articles/12512198-how-to-create-custom-skills) and [Claude Code documentation](https://code.claude.com/docs/en/skills).
 
-- `$rattle Write a total function that returns the larger of two bytes. Explain the contract and prove both branches.`
+## Example prompts
+
+- `/rattle Write a total function that returns the larger of two bytes. Explain the contract and prove both branches.`
 - `$rattle Review my binary search. Check the empty slice, the upper bound and the termination measure.`
-- `$rattle Explain this open goal using only the facts printed by the compiler. Keep the public contract intact.`
+- `Use the Rattle skill to explain this open goal using only the facts printed by the compiler. Keep the public contract intact.`
 
 ## Try the starter
+
+For Claude Code, substitute `~/.claude/skills` for `~/.codex/skills` below.
 
 With Python 3.9+ and a local checkout of anthropics/rattle, generate a small standalone Bazel module. Replace the final argument with the directory containing both rattle/ and antt/.
 
@@ -40,4 +56,4 @@ Rattle is an unaudited research preview. Use trusted code and caches only. Read 
 
 ## Sources
 
-This independent Codex adaptation combines Anthropic's [Rattle and AnTT skills](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/skills) with a Codex entry point, UI metadata and a starter based on the upstream guide. See [NOTICE](rattle/NOTICE) and the [Apache 2.0 license](rattle/LICENSE).
+This independent adaptation combines Anthropic's [Rattle and AnTT skills](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/skills) with a shared entry point, UI metadata and a starter based on the upstream guide. See [NOTICE](rattle/NOTICE) and the [Apache 2.0 license](rattle/LICENSE).

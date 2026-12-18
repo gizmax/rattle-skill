@@ -1,4 +1,4 @@
-<!-- Adapted from Anthropic PBC, Apache-2.0. Removed skill metadata and updated navigation for Codex. -->
+<!-- Adapted from Anthropic PBC, Apache-2.0. Removed skill metadata and updated navigation for Codex and Claude. -->
 # AnTT
 
 AnTT is a proof checker: dependent types, Agda-like syntax, a cubical core. A proof is a term. There are no tactic scripts: `rw`, `simp`, `omega` and `grind` are terms that stand where a proof is expected. Lean and Agda habits give wrong text often, so read the tables below before writing. Paths here are relative to the AnTT folder, written `ANTT`. Build the checker there with `cargo build --release -p antt`.

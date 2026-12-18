@@ -3,7 +3,9 @@ name: rattle
 description: Write, port, review and debug Anthropic Rattle programs (.rt), AnTT contracts and proofs, loop invariants and Bazel verification targets. Use for the Rattle language and its Rust dialect.
 ---
 
-# Rattle for Codex
+# Rattle and AnTT
+
+If the workspace is unavailable, work from supplied files and diagnostics. Ask only for missing context needed for the claim. Label any unexecuted checks.
 
 Locate the crate's BUILD.bazel, enclosing MODULE.bazel and any local Rattle override. Paths beginning with rattle/ or antt/ in the references assume the [upstream checkout](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56). Prefer the project's revision and diagnostics when versions differ.
 
