@@ -1,0 +1,8 @@
+Rattle
+Copyright 2026 Anthropic PBC
+This product includes software developed at Anthropic PBC.
+
+Based on https://github.com/anthropics/rattle at 3237c1496bb7566637d2bacf51c67d8c984d4e56.
+The references adapt skills/rattle and skills/antt for a single Codex skill.
+The starter generator adapts rattle/tests/outside and the max example in
+rattle/docs/GUIDE.md. Upstream material is licensed under Apache-2.0.

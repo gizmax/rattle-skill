@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rattle"
+  short_description: "Write Rattle programs and check AnTT proofs"
+  default_prompt: "Use $rattle to write a small Rattle library, specify its behavior and check its proofs."
